@@ -176,10 +176,9 @@ task.spawn(function()
 		frames, last = 0, now
 		fpsLabel:SetText("FPS: " .. math.floor(fps + 0.5))
 
-		local ok, ping = pcall(function()
-			return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-		end)
-		pingLabel:SetText(ok and ("Пинг: " .. math.floor(ping + 0.5) .. " мс") or "Пинг: N/A")
+		-- пинг
+		local ping = speaker:GetNetworkPing() * 1000
+		pingLabel:SetText("Пинг: " .. math.floor(ping + 0.5) .. " мс")
 	end
 end)
 

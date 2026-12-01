@@ -434,7 +434,7 @@ setFlyV2 = function(on)
 	end
 end
 
-flyV2Toggle = MainTab:CreateToggle("Fly V2", false, function(v) setFlyV2(v) end)
+flyV2Toggle = MainTab:CreateToggle("Fly V2(более скрытный от детекта)", false, function(v) setFlyV2(v) end)
 
 MainTab:CreateInput("Ввод скорости полёта (по умолчанию 5)...", function(text)
 	local n = tonumber(text)

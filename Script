@@ -904,6 +904,7 @@ local held = {}
 local done = {}
 local holdThreads = {}
 local holdToken = 0
+local rescanThread = nil
 
 local function promptPos(p)
 	local par = p.Parent
@@ -932,6 +933,7 @@ local function untrackPrompt(p)
 		prompts[p] = nil
 	end
 	held[p], done[p] = nil, nil
+	holdThreads[p] = nil
 end
 
 local function checkPromptHold(p)
@@ -985,10 +987,17 @@ HelpTab:CreateToggle("Авто-зажатие кнопки(кнопка по к�
 	state.autoHold = v
 	holdToken += 1
 	local token = holdToken
+	
+	if rescanThread then
+		task.cancel(rescanThread)
+		rescanThread = nil
+	end
+
 	if v then
 		bind("promptAdded", workspace.DescendantAdded, function(d)
 			if d:IsA("ProximityPrompt") then trackPrompt(d) end
 		end)
+		
 		task.spawn(function()
 			local n = 0
 			for _, d in ipairs(workspace:GetDescendants()) do
@@ -998,13 +1007,24 @@ HelpTab:CreateToggle("Авто-зажатие кнопки(кнопка по к�
 				if n % 500 == 0 then task.wait() end
 			end
 		end)
+		
+		rescanThread = task.spawn(function()
+			while state.autoHold and holdToken == token do
+				task.wait(2)
+				if not state.autoHold or holdToken ~= token then break end
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if not state.autoHold or holdToken ~= token then break end
+					if d:IsA("ProximityPrompt") then trackPrompt(d) end
+				end
+			end
+		end)
+		
 		task.spawn(function()
 			while state.autoHold and holdToken == token do
 				if getHRP() then
 					for p in pairs(prompts) do
 						if not p.Parent then
 							untrackPrompt(p)
-							holdThreads[p] = nil
 						else
 							checkPromptHold(p)
 						end
@@ -1030,4 +1050,4 @@ HelpTab:CreateToggle("Авто-зажатие кнопки(кнопка по к�
 	end
 end)
 
-Window:Notify("🎄🎄Nyxen Hub", "Скрипт загружен! v1.0", "success", 4)
+Window:Notify("🎄🎄Nyxen Hub", "Скрипт загружен! v1.1", "success", 4)

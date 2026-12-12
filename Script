@@ -957,12 +957,11 @@ local function checkPromptHold(p)
 				local conn
 				conn = p.Triggered:Connect(function() triggered = true end)
 				
-				pcall(function() p:InputHoldBegin() end)
-				
 				local startTime = os.clock()
 				while not triggered and os.clock() - startTime < 5 do
-					task.wait(0.05)
 					if not p.Parent or not p.Enabled then break end
+					pcall(function() p:InputHoldBegin() end)
+					task.wait(0.1)
 				end
 				
 				pcall(function() p:InputHoldEnd() end)
@@ -1050,4 +1049,4 @@ HelpTab:CreateToggle("Авто-зажатие кнопки(кнопка по к�
 	end
 end)
 
-Window:Notify("🎄🎄Nyxen Hub", "Скрипт загружен! v1.1", "success", 4)
+Window:Notify("🎄🎄Nyxen Hub", "Скрипт загружен! v1.11", "success", 4)

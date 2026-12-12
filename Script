@@ -176,7 +176,6 @@ task.spawn(function()
 		frames, last = 0, now
 		fpsLabel:SetText("FPS: " .. math.floor(fps + 0.5))
 
-		-- пинг
 		local ping = speaker:GetNetworkPing() * 1000
 		pingLabel:SetText("Пинг: " .. math.floor(ping + 0.5) .. " мс")
 	end
@@ -903,6 +902,7 @@ end)
 local prompts = {}
 local held = {}
 local done = {}
+local holdThreads = {}
 local holdToken = 0
 
 local function promptPos(p)
@@ -934,6 +934,53 @@ local function untrackPrompt(p)
 	held[p], done[p] = nil, nil
 end
 
+local function checkPromptHold(p)
+	if not state.autoHold then return end
+	if not p or not p.Parent then return end
+	
+	local hrp = getHRP()
+	if not hrp then return end
+	
+	local pos = promptPos(p)
+	if not pos or not p.Enabled then return end
+	
+	local dist = (hrp.Position - pos).Magnitude
+	local maxDist = p.MaxActivationDistance or 10
+	
+	if dist <= maxDist then
+		if not holdThreads[p] then
+			holdThreads[p] = task.spawn(function()
+				done[p] = nil 
+				local triggered = false
+				local conn
+				conn = p.Triggered:Connect(function() triggered = true end)
+				
+				pcall(function() p:InputHoldBegin() end)
+				
+				local startTime = os.clock()
+				while not triggered and os.clock() - startTime < 5 do
+					task.wait(0.05)
+					if not p.Parent or not p.Enabled then break end
+				end
+				
+				pcall(function() p:InputHoldEnd() end)
+				if conn then conn:Disconnect() end
+				
+				if triggered then
+					done[p] = true
+					task.wait(1)
+				else
+					done[p] = nil
+				end
+				
+				holdThreads[p] = nil
+			end)
+		end
+	else
+		if done[p] then done[p] = nil end
+	end
+end
+
 HelpTab:CreateToggle("Авто-зажатие кнопки(кнопка по которой пальцем зажимать)", false, function(v)
 	state.autoHold = v
 	holdToken += 1
@@ -953,28 +1000,13 @@ HelpTab:CreateToggle("Авто-зажатие кнопки(кнопка по к�
 		end)
 		task.spawn(function()
 			while state.autoHold and holdToken == token do
-				local hrp = getHRP()
-				if hrp then
+				if getHRP() then
 					for p in pairs(prompts) do
 						if not p.Parent then
 							untrackPrompt(p)
+							holdThreads[p] = nil
 						else
-							local pos = promptPos(p)
-							if pos and p.Enabled then
-								local inRange = (pos - hrp.Position).Magnitude <= p.MaxActivationDistance
-								if inRange then
-									if not held[p] and not done[p] then
-										held[p] = true
-										pcall(function() p:InputHoldBegin() end)
-									end
-								else
-									if held[p] then
-										held[p] = nil
-										pcall(function() p:InputHoldEnd() end)
-									end
-									done[p] = nil
-								end
-							end
+							checkPromptHold(p)
 						end
 					end
 				end
@@ -989,8 +1021,12 @@ HelpTab:CreateToggle("Авто-зажатие кнопки(кнопка по к�
 		for p in pairs(prompts) do
 			untrackPrompt(p)
 		end
+		for p, thread in pairs(holdThreads) do
+			if thread then task.cancel(thread) end
+		end
 		table.clear(held)
 		table.clear(done)
+		table.clear(holdThreads)
 	end
 end)
 
